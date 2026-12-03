@@ -5,10 +5,10 @@
 Web Authorization Protocol                                     T. Looker
 Internet-Draft                                                     MATTR
 Intended status: Standards Track                              P. Bastian
-Expires: 3 August 2026                                   Bundesdruckerei
+Expires: 6 June 2027                                     Bundesdruckerei
                                                               C. Bormann
                                                                   SPRIND
-                                                         30 January 2026
+                                                         3 December 2026
 
 
                         Token Status List (TSL)
@@ -55,7 +55,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 3 August 2026.
+   This Internet-Draft will expire on 6 June 2027.
 
 Copyright Notice
 
@@ -170,13 +170,15 @@ Table of Contents
 1.  Introduction
 
    Token formats secured by JOSE [RFC7515] or COSE [RFC9052], such as
-   JWTs [RFC7519], SD-JWTs [RFC9901], CWTs [RFC8392] and ISO mdoc
-   [ISO.mdoc], have vast possible applications.  Some of these
-   applications can involve issuing a token whereby certain semantics
-   about the token or its validity may change over time.  Communicating
-   these changes to relying parties in an interoperable manner, such as
-   whether the token is considered invalidated or suspended by its
-   issuer is important for many of these applications.
+   JWTs [RFC7519], SD-JWTs [RFC9901], SD-JWT VCs
+   [I-D.ietf-oauth-sd-jwt-vc], CWTs [RFC8392], SD-CWTs
+   [I-D.ietf-spice-sd-cwt] and ISO mdoc [ISO.mdoc], have vast possible
+   applications.  Some of these applications can involve issuing a token
+   whereby certain semantics about the token or its validity may change
+   over time.  Communicating these changes to relying parties in an
+   interoperable manner, such as whether the token is considered
+   invalidated or suspended by its issuer is important for many of these
+   applications.
 
    This document defines a Status List data structure that describes the
    individual statuses of multiple Referenced Tokens.  A Referenced
@@ -193,17 +195,18 @@ Table of Contents
 
    The following diagram depicts the relationship between the artifacts:
 
-   ┌────────────────┐  describes status ┌──────────────────┐
-   │  Status List   ├──────────────────►│ Referenced Token │
-   │ (JSON or CBOR) │◄──────────────────┤ (JOSE, COSE, ..) │
-   └─────┬──────────┘    references     └──────────────────┘
-         │
-         │ embedded in
-         ▼
-   ┌───────────────────┐
-   │ Status List Token │
-   │  (JWT or CWT)     │
-   └───────────────────┘
+   +----------------+  describes status  +------------------+
+   |  Status List   |------------------->| Referenced Token |
+   | (JSON or CBOR) |<-------------------| (JOSE, COSE, ..) |
+   +-------+--------+     references     +------------------+
+           |
+           |
+           | embedded in
+           v
+   +-------------------+
+   | Status List Token |
+   |   (JWT or CWT)    |
+   +-------------------+
 
    An Issuer issues Referenced Tokens to a Holder, the Holder uses and
    presents those Referenced Tokens to a Relying Party.  The Issuer
@@ -227,17 +230,19 @@ Table of Contents
 
               issue                 present
               Referenced            Referenced
-   ┌────────┐ Token      ┌────────┐ Token      ┌───────────────┐
-   │ Issuer ├───────────►│ Holder ├───────────►│ Relying Party │
-   └─┬──────┘            └───┬────┘            └──┬────────────┘
-     ▼ provide status        │                    │
-   ┌───────────────┐         │                    │
-   │ Status Issuer │         │                    │
-   └─┬─────────────┘         │                    │
-     ▼ provide Status List   │                    │
-   ┌─────────────────┐       │                    │
-   │ Status Provider │◄──────┴────────────────────┘
-   └─────────────────┘     fetch Status List Token
+   +--------+ Token      +--------+ Token      +---------------+
+   | Issuer |----------->| Holder |----------->| Relying Party |
+   +---+----+            +---+----+            +-------+-------+
+       |                     |                         |
+       v provide status      |                         |
+   +---------------+         |                         |
+   | Status Issuer |         |                         |
+   +---+-----------+         |                         |
+       |                     |                         |
+       v provide Status List |                         |
+   +-----------------+       |                         |
+   | Status Provider |<------+-------------------------+
+   +-----------------+     fetch Status List Token
 
    Status Lists can be used to express a variety of Status Types.  This
    document defines basic Status Types for the most common use cases as
@@ -272,9 +277,9 @@ Table of Contents
    been proven difficult.  Traditional certificate revocation lists
    (CRLs) have limited scalability; Online Certificate Status Protocol
    (OCSP) has additional privacy risks, since the client is leaking the
-   requested website to a third party.  OCSP stapling is addressing some
-   of these problems at the cost of less up-to-date data.  Approaches
-   based on cryptographic accumulators and Zero-Knowledge-Proofs try to
+   requested website to a third party.  OCSP stapling addresses some of
+   these problems at the cost of less up-to-date data.  Approaches based
+   on cryptographic accumulators and Zero-Knowledge-Proofs try to
    accommodate for this privacy gap, but are currently (in 2026) facing
    scalability issues and are not yet standardized.  Another alternative
    is short-lived Referenced Tokens with regular re-issuance, but this
@@ -411,7 +416,7 @@ Table of Contents
    Referenced Token is composed by the following algorithm:
 
    1.  The Status Issuer MUST define a number of bits (bits) of either
-       1,2,4 or 8, that represents the amount of bits used to describe
+       1,2,4 or 8, that represents the number of bits used to describe
        the status of each Referenced Token within this Status List.
        Therefore, up to 2,4,16 or 256 statuses for a Referenced Token
        are possible, depending on the bit size.  This limitation is
@@ -419,7 +424,7 @@ Table of Contents
        every operation, thus keeping implementations simpler and less
        error-prone.
 
-   2.  The Status Issuer creates a byte array of size = amount of
+   2.  The Status Issuer creates a byte array of size = number of
        Referenced Tokens * bits / 8 or greater.  Depending on the bits,
        each byte in the array corresponds to 8/(bits) statuses (8,4,2 or
        1).
@@ -461,14 +466,14 @@ Table of Contents
 
    These bits are concatenated:
 
-   byte no            0                  1
-   bit no      7 6 5 4 3 2 1 0    7 6 5 4 3 2 1 0
-              +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+
-   values     |1|0|1|1|1|0|0|1|  |1|0|1|0|0|0|1|1|
-              +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+
-   index       7 6 5 4 3 2 1 0   15   ...  10 9 8
-              \_______________/  \_______________/
-   byte value       0xB9               0xA3
+   Byte Index            0                  1
+   Bit Position   7 6 5 4 3 2 1 0    7 6 5 4 3 2 1 0
+                 +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+
+   Bit Values    |1|0|1|1|1|0|0|1|  |1|0|1|0|0|0|1|1|
+                 +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+
+   List Index     7 6 5 4 3 2 1 0   15   ...  10 9 8
+                 \_______________/  \_______________/
+   Hex Value           0xB9               0xA3
 
    compressed array (hex): 78dadbb918000217015d
 
@@ -483,7 +488,7 @@ Table of Contents
    status[1] = 0b10
    status[2] = 0b00
    status[3] = 0b11
-   status[4] = 0b0
+   status[4] = 0b00
    status[5] = 0b01
    status[6] = 0b00
    status[7] = 0b01
@@ -494,18 +499,18 @@ Table of Contents
 
    These bits are concatenated:
 
-   byte no            0                  1                  2
-   bit no      7 6 5 4 3 2 1 0    7 6 5 4 3 2 1 0    7 6 5 4 3 2 1 0
-              +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+
-   values     |1|1|0|0|1|0|0|1|  |0|1|0|0|0|1|0|0|  |1|1|1|1|1|0|0|1|
-              +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+
-               \ / \ / \ / \ /    \ / \ / \ / \ /    \ / \ / \ / \ /
-   status      11  00  10  01     01  00  01  00     11  11  10  01
-   index        3   2   1   0      7   6   5   4      11  10  9   8
-                \___________/      \___________/      \___________/
-   byte value       0xC9               0x44               0xF9
+  Byte Index             0                  1                  2
+  Bit Position    7 6 5 4 3 2 1 0    7 6 5 4 3 2 1 0    7 6 5 4 3 2 1 0
+                 +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+
+  Bit Values     |1|1|0|0|1|0|0|1|  |0|1|0|0|0|1|0|0|  |1|1|1|1|1|0|0|1|
+                 +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+  +-+-+-+-+-+-+-+-+
+                  \ / \ / \ / \ /    \ / \ / \ / \ /    \ / \ / \ / \ /
+  Status Value     11  00  10  01     01  00  01  00     11  11  10  01
+  List Index        3   2   1   0      7   6   5   4      11  10  9   8
+                    \___________/      \___________/      \___________/
+  Hex Value              0xC9               0x44               0xF9
 
-   compressed array (hex): 78da3be9f2130003df0207
+  compressed array (hex): 78da3be9f2130003df0207
 
 4.2.  Status List in JSON Format
 
@@ -531,8 +536,12 @@ Table of Contents
    The following example illustrates the JSON representation of the
    Status List with bits=1 from the examples above:
 
-   byte_array = [0xb9, 0xa3]
+   byte array:
+
+   [0xb9, 0xa3]
+
    encoded:
+
    {
      "bits": 1,
      "lst": "eNrbuRgAAhcBXQ"
@@ -541,8 +550,12 @@ Table of Contents
    The following example illustrates the JSON representation of the
    Status List with bits=2 from the examples above:
 
-   byte_array = [0xc9, 0x44, 0xf9]
+   byte array:
+
+   [0xc9, 0x44, 0xf9]
+
    encoded:
+
    {
      "bits": 2,
      "lst": "eNo76fITAAPfAgc"
@@ -585,8 +598,12 @@ Table of Contents
    The following example illustrates the CBOR representation of the
    Status List in Hex:
 
-   byte_array = [0xb9, 0xa3]
-   encoded:
+   byte array:
+
+   [0xb9, 0xa3]
+
+   encoded (hex):
+
    a2646269747301636c73744a78dadbb918000217015d
 
    The following is the CBOR Annotated Hex output of the example above:
@@ -663,7 +680,7 @@ Table of Contents
        discretion of the Relying Party.
 
    The following is a non-normative example of a Status List Token in
-   JWT format:
+   JWT format (in the form header.payload):
 
    {
      "alg": "ES256",
@@ -749,31 +766,31 @@ Table of Contents
 
    The following is the CBOR Annotated Hex output of the example above:
 
-d2                              # tag(18)
-  84                            #   array(4)
-    58 20                       #     bytes(32)
-      a2012610781a6170706c6963  #       "¢\x01&\x10x\x1aapplic"
-      6174696f6e2f737461747573  #       "ation/status"
-      6c6973742b637774          #       "list+cwt"
-    a1                          #     map(1)
-      04                        #       uint(4)
-      42                        #       bytes(2)
-        3132                    #         "12"
-    58 50                       #     bytes(80)
-      a502782168747470733a2f2f  #       "¥\x02x!https://"
-      6578616d706c652e636f6d2f  #       "example.com/"
-      7374617475736c697374732f  #       "statuslists/"
-      31061a648c5bea041a8898df  #       "1\x06\x1ad\x8c[ê\x04\x1a\x88\x98ß"
-      ea19fffe19a8c019fffda264  #       "ê\x19ÿþ\x19¨À\x19ÿý¢d"
-      6269747301636c73744a78da  #       "bits\x01clstJxÚ"
-      dbb918000217015d          #       "Û¹\x18\x00\x02\x17\x01]"
-    58 40                       #     bytes(64)
-      93fa4d01032b18c35e2fe110  #       "\x93úM\x01\x03+\x18Ã^/á\x10"
-      1b77fd6cc9440022caa46944  #       "\x1bwýlÉD\x00"Ê¤iD"
-      50c4e4e9feab4e99d1fa6d97  #       "PÄäéþ«N\x99Ñúm\x97"
-      72ce2bf3a12e0323ded7c982  #       "rÎ+ó¡.\x03#Þ×É\x82"
-      c5e101a5e67f0cbc1e2b6f57  #       "Åá\x01¥æ\x7f\x0c¼\x1e+oW"
-      ce99c279                  #       "Î\x99Ây"
+   d2                              # tag(18)
+     84                            #   array(4)
+       58 20                       #     bytes(32)
+         a2012610781a6170706c6963  #       "¢\x01&\x10x\x1aapplic"
+         6174696f6e2f737461747573  #       "ation/status"
+         6c6973742b637774          #       "list+cwt"
+       a1                          #     map(1)
+         04                        #       uint(4)
+         42                        #       bytes(2)
+           3132                    #         "12"
+       58 50                       #     bytes(80)
+         a502782168747470733a2f2f  #       "¥\x02x!https://"
+         6578616d706c652e636f6d2f  #       "example.com/"
+         7374617475736c697374732f  #       "statuslists/"
+         31061a648c5bea041a8898df  #       ...
+         ea19fffe19a8c019fffda264  #       "ê\x19ÿþ\x19¨À\x19ÿý¢d"
+         6269747301636c73744a78da  #       "bits\x01clstJxÚ"
+         dbb918000217015d          #       "Û¹\x18\x00\x02\x17\x01]"
+       58 40                       #     bytes(64)
+         93fa4d01032b18c35e2fe110  #       "\x93úM\x01\x03+\x18Ã^/á\x10"
+         1b77fd6cc9440022caa46944  #       "\x1bwýlÉD\x00"Ê¤iD"
+         50c4e4e9feab4e99d1fa6d97  #       "PÄäéþ«N\x99Ñúm\x97"
+         72ce2bf3a12e0323ded7c982  #       "rÎ+ó¡.\x03#Þ×É\x82"
+         c5e101a5e67f0cbc1e2b6f57  #       "Åá\x01¥æ\x7f\x0c¼\x1e+oW"
+         ce99c279                  #       "Î\x99Ây"
 
 6.  Referenced Token
 
@@ -790,7 +807,8 @@ d2                              # tag(18)
 6.2.  Referenced Token in JOSE
 
    The Referenced Token MAY be encoded as a "JSON Web Token (JWT)"
-   according to [RFC7519] or other formats based on JOSE.
+   according to [RFC7519], as an SD-JWT [RFC9901], as an SD-JWT VC
+   [I-D.ietf-oauth-sd-jwt-vc] or other formats based on JOSE.
 
    The following content applies to the JWT Claims Set:
 
@@ -832,8 +850,6 @@ d2                              # tag(18)
      }
    }
 
-   Also SD-JWTs defined in [RFC9901] may utilize the status mechanism
-   defined in this section and can be considered a Referenced Token.
    The following is a non-normative example of a Referenced Token in SD-
    JWT serialized form as received from an Issuer:
 
@@ -877,22 +893,23 @@ d2                              # tag(18)
 6.3.  Referenced Token in COSE
 
    The Referenced Token MAY be encoded as a "CBOR Web Token (CWT)"
-   object according to [RFC8392], as an ISO mdoc according to [ISO.mdoc]
-   or other formats based on COSE.  Referenced Tokens in CBOR should
-   share the same core data structure for a status list reference:
+   object according to [RFC8392], as an SD-CWTs [I-D.ietf-spice-sd-cwt]
+   or as an ISO mdoc according to [ISO.mdoc] or other formats based on
+   COSE.  Referenced Tokens in CBOR SHOULD share the same core data
+   structure for a status list reference:
 
    *  The Status CBOR structure is a Map that MUST include at least one
       data item that refers to a status mechanism.  Each data item in
       the Status CBOR structure comprises a key-value pair, where the
-      key must be a CBOR text string (major type 3) specifying the
+      key MUST be a CBOR text string (major type 3) specifying the
       identifier of the status mechanism and the corresponding value
       defines its contents.
 
       -  status_list (status list): REQUIRED when the status mechanism
          defined in this specification is used.  It has the same
          definition as the status_list claim in Section 6.2 but MUST be
-         encoded as a StatusListInfo CBOR structure with the following
-         fields:
+         encoded as a StatusListInfo CBOR structure.  It MUST at least
+         contain the following fields:
 
          o  idx: REQUIRED.  Unsigned integer (major type 0).  The idx
             (index) claim MUST specify a non-negative Integer that
@@ -926,31 +943,31 @@ d2                              # tag(18)
 
    The following is the CBOR Annotated Hex output of the example above:
 
-d2                              # tag(18)
-  84                            #   array(4)
-    43                          #     bytes(3)
-      a10126                    #       "¡\x01&"
-    a1                          #     map(1)
-      04                        #       uint(4)
-      42                        #       bytes(2)
-        3132                    #         "12"
-    58 66                       #     bytes(102)
-      a50265313233343501736874  #       "¥\x02e12345\x01sht"
-      7470733a2f2f6578616d706c  #       "tps://exampl"
-      652e636f6d061a648c5bea04  #       "e.com\x06\x1ad\x8c[ê\x04"
-      1a8898dfea19ffffa16b7374  #       "\x1a\x88\x98ßê\x19ÿÿ¡kst"
-      617475735f6c697374a26369  #       "atus_list¢ci"
-      647800637572697821687474  #       "dx\x00curix!htt"
-      70733a2f2f6578616d706c65  #       "ps://example"
-      2e636f6d2f7374617475736c  #       ".com/statusl"
-      697374732f31              #       "ists/1"
-    58 40                       #     bytes(64)
-      340f7efea10f1a36dc479763  #       "4\x0f~þ¡\x0f\x1a6ÜG\x97c"
-      6a17b4dd4848b68997d1d10e  #       "j\x17´ÝHH¶\x89\x97ÑÑ\x0e"
-      8cceb3a38ff33b3dda72964a  #       "\x8cÎ³£\x8fó;=Úr\x96J"
-      83989f6cf98560c2fc97a08b  #       "\x83\x98\x9flù\x85`Âü\x97\xa0\x8b"
-      c8977cc6b0f84cfedab93d3e  #       "È\x97|Æ°øLþÚ¹=>"
-      4481e938                  #       "D\x81é8"
+   d2                              # tag(18)
+     84                            #   array(4)
+       43                          #     bytes(3)
+         a10126                    #       "¡\x01&"
+       a1                          #     map(1)
+         04                        #       uint(4)
+         42                        #       bytes(2)
+           3132                    #         "12"
+       58 66                       #     bytes(102)
+         a50265313233343501736874  #       "¥\x02e12345\x01sht"
+         7470733a2f2f6578616d706c  #       "tps://exampl"
+         652e636f6d061a648c5bea04  #       "e.com\x06\x1ad\x8c[ê\x04"
+         1a8898dfea19ffffa16b7374  #       "\x1a\x88\x98ßê\x19ÿÿ¡kst"
+         617475735f6c697374a26369  #       "atus_list¢ci"
+         647800637572697821687474  #       "dx\x00curix!htt"
+         70733a2f2f6578616d706c65  #       "ps://example"
+         2e636f6d2f7374617475736c  #       ".com/statusl"
+         697374732f31              #       "ists/1"
+       58 40                       #     bytes(64)
+         340f7efea10f1a36dc479763  #       "4\x0f~þ¡\x0f\x1a6ÜG\x97c"
+         6a17b4dd4848b68997d1d10e  #       "j\x17´ÝHH¶\x89\x97ÑÑ\x0e"
+         8cceb3a38ff33b3dda72964a  #       "\x8cÎ³£\x8fó;=Úr\x96J"
+         83989f6cf98560c2fc97a08b  #       ...
+         c8977cc6b0f84cfedab93d3e  #       "È\x97|Æ°øLþÚ¹=>"
+         4481e938                  #       "D\x81é8"
 
 7.  Status Types
 
@@ -1094,7 +1111,7 @@ d2                              # tag(18)
    is evaluated as being expired through the "exp" (Expiration Time) but
    also has a status of 0x00 ("VALID"), the token is considered expired.
    If the validation procedures for the Referenced Token determine it is
-   invalid, no further procedures regarding Status List MUST be
+   invalid, further procedures regarding Status List MUST NOT be
    performed, e.g. fetching a Status List Token, unless the Referenced
    Token procedures or the use case require further evaluation.
 
@@ -1224,7 +1241,7 @@ d2                              # tag(18)
    There are two options for a Relying Party to retrieve the Status List
    Aggregation.  An Issuer MAY support any of these mechanisms:
 
-   *  Issuer metadata: The Issuer of the Referenced Token publishes an
+   *  Issuer metadata: The Issuer of the Referenced Token publishes a
       URI which links to Status List Aggregation, e.g. in publicly
       available metadata of an issuance protocol
 
@@ -1232,22 +1249,23 @@ d2                              # tag(18)
       claim in the Status List Token that contains the Status List
       Aggregation URI.
 
-                                         ┌─────────────────┐
-                                         │                 │
-                                         │ Issuer Metadata │
-                                         │                 │
-                                         └───┬─────────────┘
-                                             │
-     ┌───────────────────┐                   │ link within metadata
-    ┌───────────────────┐│  link all         ▼
-   ┌───────────────────┐││◄───────┐  ┌─────────────────────────┐
-   │                   ││◄────────┤  │                         │
-   │ Status List Token │◄┴────────┴──┤ Status List Aggregation │
-   │                   │┘            │                         │
-   └───────┬───────────┘             └─────────────────────────┘
-           │                                 ▲
-           │   link by aggregation_uri       │
-           └─────────────────────────────────┘
+                                        +-----------------+
+                                        |                 |
+                                        | Issuer Metadata |
+                                        |                 |
+                                        +---------+-------+
+          batch of                                |
+    +-------------------+                         | link within metadata
+   +-------------------+|  link all               v
+  +-------------------+||<-------+  +-------------------------+
+  |                   ||<--------+  |                         |
+  | Status List Token |<---------+--| Status List Aggregation |
+  |                   |+            |                         |
+  +-------+-----------+             +-------------------------+
+          |                                     ^
+          |                                     |
+          |   link by aggregation_uri           |
+          +-------------------------------------+
 
 9.1.  Issuer Metadata
 
@@ -1383,17 +1401,19 @@ d2                              # tag(18)
    *  an x5u or kid parameter referencing to a key using the same web-
       based resolution as used in the Referenced Token for COSE.
 
-   ┌────────┐  host keys  ┌──────────────────────┐
-   │ Issuer ├────────┬───►│ .well-known metadata │
-   └─┬──────┘        │    └──────────────────────┘
-     ▼ update status │
-   ┌───────────────┐ │
-   │ Status Issuer ├─┘
-   └─┬─────────────┘
-     ▼ provide Status List
-   ┌─────────────────┐
-   │ Status Provider │
-   └─────────────────┘
+   +--------+    host keys    +----------------------+
+   | Issuer |----------+----->| .well-known metadata |
+   +---+----+          |      +----------------------+
+       |               |
+       v update status |
+   +---------------+   |
+   | Status Issuer |---+
+   +---+-----------+
+       |
+       v provide Status List
+   +-----------------+
+   | Status Provider |
+   +-----------------+
 
    If the Issuer of the Referenced Token is a different entity than the
    Status Issuer, then the keys used for the Status List Token may be
@@ -1403,21 +1423,25 @@ d2                              # tag(18)
    Authority and the Status Issuer's certificate should utilize extended
    key usage (Section 10).
 
-   ┌───────────────────────┐
-   │ Certificate Authority │
-   └─┬─────────────────────┘
-     │ authorize
-     │  ┌────────┐
-     ├─►│ Issuer │
-     │  └─┬──────┘
-     │    ▼ update status
-     │  ┌───────────────┐
-     └─►│ Status Issuer │
-        └─┬─────────────┘
-          ▼ provide Status List
-        ┌─────────────────┐
-        │ Status Provider │
-        └─────────────────┘
+   +-----------------------+
+   | Certificate Authority |
+   +---+-------------------+
+       |
+       | authorize
+       |
+       |    +--------+
+       +--->| Issuer |
+       |    +-+------+
+       |      |
+       |      v update status
+       |    +---------------+
+       +--->| Status Issuer |
+            +-+-------------+
+              |
+              v provide Status List
+            +-----------------+
+            | Status Provider |
+            +-----------------+
 
 11.4.  Redirection 3xx
 
@@ -1569,10 +1593,10 @@ d2                              # tag(18)
 
    To avoid privacy risks of this possible collusion, it is RECOMMENDED
    that Issuers provide the ability to issue batches of one-time-use
-   Referenced Tokens, enabling Holders to use in a single interaction
-   with a Relying Party before discarding.  See Section 13.2 to avoid
-   further correlatable information by the values of uri and idx, Status
-   Issuers are RECOMMENDED to:
+   Referenced Tokens, enabling Holders to use them in a single
+   interaction with a Relying Party before discarding.  See Section 13.2
+   to avoid further correlatable information by the values of uri and
+   idx, Status Issuers are RECOMMENDED to:
 
    *  choose non-sequential, pseudo-random or random indices
 
@@ -1628,7 +1652,7 @@ d2                              # tag(18)
    Ecosystems that want to use other Status Types than "VALID" and
    "INVALID" should consider the possible leakage of data and profiling
    possibilities before doing so and evaluate if revocation and re-
-   issuance might a better fit for their use-case.
+   issuance might be a better fit for their use-case.
 
 13.  Operational Considerations
 
@@ -1774,22 +1798,22 @@ d2                              # tag(18)
    The following diagram illustrates the relationship between these
    claims and how they are designed to influence caching:
 
-          Time of        Check for        Check for        Check for
-          Fetching        updates          updates          updates
+         Time of        Check for        Check for        Check for
+         Fetching        updates          updates          updates
 
-    iat     │                │                │                │    exp
-            │                │                │                │
-     │      │                │                │                │     │
-     │      │                │                │                │     │
-     │      │                │                │                │     │
-     │      │                │                │                │     │
-     │      │      ttl       │      ttl       │      ttl       │     │
-     │      │ ─────────────► │ ─────────────► │ ─────────────► │ ──► │
-     │      │                │                │                │     │
-     │      │                │                │                │     │
-     │                                                               │
-   ──┼───────────────────────────────────────────────────────────────┼─►
-     │                                                               │
+   iat     |                |                |                |    exp
+           |                |                |                |
+    |      |                |                |                |     |
+    |      |                |                |                |     |
+    |      |                |                |                |     |
+    |      |                |                |                |     |
+    |      |      ttl       |      ttl       |      ttl       |     |
+    |      | -------------> | -------------> | -------------> | --> |
+    |      |                |                |                |     |
+    |      |                |                |                |     |
+    |                                                               |
+  --+---------------------------------------------------------------+-->
+    |                                                               |
 
 13.8.  Relying Parties avoiding correlatable Information
 
@@ -1872,21 +1896,56 @@ d2                              # tag(18)
    JWT Status Mechanisms are registered by Specification Required
    [RFC8126] after a three-week review period on the jwt-reg-
    review@ietf.org mailing list, on the advice of one or more Designated
-   Experts.
+   Experts.  To allow for the allocation of values prior to publication
+   of the final version of a specification, the designated experts may
+   approve registration once they are satisfied that the specification
+   will be completed and published.  However, if the specification is
+   not completed and published in a timely manner, as determined by the
+   designated experts, the designated experts may request that IANA
+   withdraw the registration.
 
    Registration requests sent to the mailing list for review should use
    an appropriate subject (e.g., "Request to register JWT Status
    Mechanism: example").
 
-   Within the review period, the Designated Expert(s) will either
-   approve or deny the registration request, communicating this decision
-   to the review list and IANA.  Denials should include an explanation
-   and, if applicable, suggestions as to how to make the request
-   successful.
+   Within the review period, the designated experts will either approve
+   or deny the registration request, communicating this decision to the
+   review list and IANA.  Denials should include an explanation and, if
+   applicable, suggestions as to how to make the request successful.  If
+   the designated experts are not responsive, the registration
+   requesters should contact IANA to escalate the process.
 
-   IANA must only accept registry updates from the Designated Expert(s)
+   Designated experts should apply at least the following criteria when
+   reviewing proposed registrations:
+
+   *  they should not duplicate existing functionality
+
+   *  they are likely generally applicable, as opposed to being used for
+      a single application
+
+   *  they are clear and fit the purpose of the registry
+
+   *  they use and extend the terminology of this document to describe
+      the mechanism
+
+   IANA must only accept registry updates from the designated experts
    and should direct all requests for registration to the review mailing
    list.
+
+   In order to enable broadly informed review of registration decisions,
+   there should be multiple designated experts to represent the
+   perspectives of different applications using this specification.  In
+   cases where registration may be perceived as a conflict of interest
+   for a particular expert, that expert should defer to the judgment of
+   the other experts.
+
+   The mailing list is used to enable public review of registration
+   requests, which enables both designated experts and other interested
+   parties to provide feedback on proposed registrations.  Designated
+   experts may allocate values prior to publication of the final
+   specification.  This allows authors to receive guidance from the
+   designated experts early, so any identified issues can be fixed
+   before the final specification is published.
 
 14.2.1.  Registration Template
 
@@ -1933,7 +1992,7 @@ d2                              # tag(18)
 
 14.3.1.  Registry Contents
 
-
+   status:
 
    *  Claim Name: status
 
@@ -1950,7 +2009,7 @@ d2                              # tag(18)
 
    *  Reference: Section 6.1 of this specification
 
-
+   status_list:
 
    *  Claim Name: status_list
 
@@ -1968,7 +2027,7 @@ d2                              # tag(18)
 
    *  Specification Document(s): Section 5.2 of this specification
 
-
+   ttl:
 
    *  Claim Name: ttl
 
@@ -1996,23 +2055,56 @@ d2                              # tag(18)
    CWT Status Mechanisms are registered by Specification Required
    [RFC8126] after a three-week review period on the cwt-reg-
    review@ietf.org mailing list, on the advice of one or more Designated
-   Experts.  However, to allow for the allocation of names prior to
-   publication, the Designated Expert(s) may approve registration once
-   they are satisfied that such a specification will be published.
+   Experts.  To allow for the allocation of values prior to publication
+   of the final version of a specification, the designated experts may
+   approve registration once they are satisfied that the specification
+   will be completed and published.  However, if the specification is
+   not completed and published in a timely manner, as determined by the
+   designated experts, the designated experts may request that IANA
+   withdraw the registration.
 
    Registration requests sent to the mailing list for review should use
    an appropriate subject (e.g., "Request to register CWT Status
    Mechanism: example").
 
-   Within the review period, the Designated Expert(s) will either
-   approve or deny the registration request, communicating this decision
-   to the review list and IANA.  Denials should include an explanation
-   and, if applicable, suggestions as to how to make the request
-   successful.
+   Within the review period, the designated experts will either approve
+   or deny the registration request, communicating this decision to the
+   review list and IANA.  Denials should include an explanation and, if
+   applicable, suggestions as to how to make the request successful.  If
+   the designated experts are not responsive, the registration
+   requesters should contact IANA to escalate the process.
 
-   IANA must only accept registry updates from the Designated Expert(s)
+   Designated experts should at least apply the following criteria when
+   reviewing proposed registrations:
+
+   *  they should not duplicate existing functionality
+
+   *  they are likely generally applicable, as opposed to being used for
+      a single application
+
+   *  they are clear and fit the purpose of the registry
+
+   *  they use and extend the terminology of this document to describe
+      the mechanism
+
+   IANA must only accept registry updates from the designated experts
    and should direct all requests for registration to the review mailing
    list.
+
+   In order to enable broadly informed review of registration decisions,
+   there should be multiple designated experts to represent the
+   perspectives of different applications using this specification.  In
+   cases where registration may be perceived as a conflict of interest
+   for a particular expert, that expert should defer to the judgment of
+   the other experts.
+
+   The mailing list is used to enable public review of registration
+   requests, which enables both designated experts and other interested
+   parties to provide feedback on proposed registrations.  Designated
+   experts may allocate values prior to publication of the final
+   specification.  This allows authors to receive guidance from the
+   designated experts early, so any identified issues can be fixed
+   before the final specification is published.
 
 14.4.1.  Registration Template
 
@@ -2061,24 +2153,59 @@ d2                              # tag(18)
 
    Status Types are registered by Specification Required [RFC8126] after
    a two-week review period on the oauth-ext-review@ietf.org mailing
-   list, on the advice of one or more Designated Experts.  However, to
-   allow for the allocation of names prior to publication, the
-   Designated Expert(s) may approve registration once they are satisfied
-   that such a specification will be published.
+   list, on the advice of one or more Designated Experts.  To allow for
+   the allocation of values prior to publication of the final version of
+   a specification, the designated experts may approve registration once
+   they are satisfied that the specification will be completed and
+   published.  However, if the specification is not completed and
+   published in a timely manner, as determined by the designated
+   experts, the designated experts may request that IANA withdraw the
+   registration.
 
    Registration requests sent to the mailing list for review should use
    an appropriate subject (e.g., "Request to register Status Type name:
    example").
 
-   Within the review period, the Designated Expert(s) will either
-   approve or deny the registration request, communicating this decision
-   to the review list and IANA.  Denials should include an explanation
-   and, if applicable, suggestions as to how to make the request
-   successful.
+   Within the review period, the designated experts will either approve
+   or deny the registration request, communicating this decision to the
+   review list and IANA.  Denials should include an explanation and, if
+   applicable, suggestions as to how to make the request successful.  If
+   the designated experts are not responsive, the registration
+   requesters should contact IANA to escalate the process.
 
-   IANA must only accept registry updates from the Designated Expert(s)
+   Designated experts should apply at least the following criteria when
+   reviewing proposed registrations:
+
+   *  they should not duplicate existing functionality
+
+   *  they are likely generally applicable, as opposed to being used for
+      a single application
+
+   *  the Status Type Name is short, clear and using well-known terms
+
+   *  the Status Type Description gives a good explanation for the
+      intended use
+
+   *  the Status Type value does not collide with existing values
+
+   IANA must only accept registry updates from the designated experts
    and should direct all requests for registration to the review mailing
    list.
+
+   In order to enable broadly informed review of registration decisions,
+   there should be multiple designated experts to represent the
+   perspectives of different applications using this specification.  In
+   cases where registration may be perceived as a conflict of interest
+   for a particular expert, that expert should defer to the judgment of
+   the other experts.
+
+   The mailing list is used to enable public review of registration
+   requests, which enables both designated experts and other interested
+   parties to provide feedback on proposed registrations.  Designated
+   experts may allocate values prior to publication of the final
+   specification.  This allows authors to receive guidance from the
+   designated experts early, so any identified issues can be fixed
+   before the final specification is published.
 
 14.5.1.  Registration Template
 
@@ -2113,6 +2240,8 @@ d2                              # tag(18)
 
 14.5.2.  Initial Registry Contents
 
+   VALID:
+
    *  Status Type Name: VALID
 
    *  Status Type Description: The status of the Referenced Token is
@@ -2124,7 +2253,7 @@ d2                              # tag(18)
 
    *  Specification Document(s): Section 7 of this specification
 
-
+   INVALID:
 
    *  Status Type Name: INVALID
 
@@ -2137,7 +2266,7 @@ d2                              # tag(18)
 
    *  Specification Document(s): Section 7 of this specification
 
-
+   SUSPENDED:
 
    *  Status Type Name: SUSPENDED
 
@@ -2151,7 +2280,7 @@ d2                              # tag(18)
 
    *  Specification Document(s): Section 7 of this specification
 
-
+   APPLICATION_SPECIFIC:
 
    *  Status Type Name: APPLICATION_SPECIFIC
 
@@ -2164,20 +2293,18 @@ d2                              # tag(18)
 
    *  Specification Document(s): Section 7 of this specification
 
-
+   APPLICATION_SPECIFIC:
 
    *  Status Type Name: APPLICATION_SPECIFIC
 
    *  Status Type Description: The status of the Referenced Token is
       application specific.
 
-   *  Status Type value: 0x0C-0xOF
+   *  Status Type value: 0x0C-0x0F
 
    *  Change Controller: IETF
 
    *  Specification Document(s): Section 7 of this specification
-
-
 
 14.6.  OAuth Parameters Registration
 
@@ -2200,7 +2327,7 @@ d2                              # tag(18)
    [RFC2046] in the "Media Types" registry [IANA.MediaTypes] in the
    manner described in [RFC6838].
 
-   To indicate that the content is an JWT-based Status List:
+   To indicate that the content is a JWT-based Status List:
 
    *  Type name: application
 
@@ -2238,7 +2365,7 @@ d2                              # tag(18)
 
    *  Provisional registration?  No
 
-   To indicate that the content is an CWT-based Status List:
+   To indicate that the content is a CWT-based Status List:
 
    *  Type name: application
 
@@ -2420,6 +2547,20 @@ d2                              # tag(18)
 
 16.2.  Informative References
 
+   [I-D.ietf-oauth-sd-jwt-vc]
+              Terbu, O., Fett, D., and B. Campbell, "SD-JWT-based
+              Verifiable Digital Credentials (SD-JWT VC)", Work in
+              Progress, Internet-Draft, draft-ietf-oauth-sd-jwt-vc-28,
+              30 November 2026, <https://datatracker.ietf.org/doc/html/
+              draft-ietf-oauth-sd-jwt-vc-28>.
+
+   [I-D.ietf-spice-sd-cwt]
+              Prorock, M., Steele, O., Birkholz, H., and R. Mahy,
+              "Selective Disclosure CBOR Web Tokens (SD-CWT)", Work in
+              Progress, Internet-Draft, draft-ietf-spice-sd-cwt-09, 30
+              October 2026, <https://datatracker.ietf.org/doc/html/
+              draft-ietf-spice-sd-cwt-09>.
+
    [IANA.Core.Params]
               IANA, "Constrained RESTful Environments (CoRE)
               Parameters", n.d., <https://www.iana.org/assignments/core-
@@ -2442,7 +2583,8 @@ d2                              # tag(18)
               parameters.xhtml#authorization-server-metadata>.
 
    [ISO.mdoc] ISO/IEC JTC 1/SC 17, "ISO/IEC 18013-5:2021 ISO-compliant
-              driving licence", n.d..
+              driving licence", n.d.,
+              <https://www.iso.org/standard/69084.html>.
 
    [RFC6749]  Hardt, D., Ed., "The OAuth 2.0 Authorization Framework",
               RFC 6749, DOI 10.17487/RFC6749, October 2012,
@@ -2499,6 +2641,7 @@ Appendix A.  ASN.1 Module
    Extended Key Usage.
 
    <CODE BEGINS>
+
      OauthStatusSigning-EKU
        { iso(1) identified-organization(3) dod(6) internet(1)
          security(5) mechanisms(5) pkix(7) id-mod(0)
@@ -2518,6 +2661,7 @@ Appendix A.  ASN.1 Module
      id-kp-oauthStatusSigning OBJECT IDENTIFIER ::= { id-kp TBD }
 
      END
+
    <CODE ENDS>
 
 Appendix B.  Size Comparison
@@ -3103,6 +3247,32 @@ C.4.  8-bit Status List
 Document History
 
    [[ To be removed from the final specification ]]
+
+   -22
+
+   *  clarify that the StatusListInfo CBOR structure may contain
+      additional fields
+
+   -21
+
+   *  editorial fixes - line width of examples, types of code blocks
+      etc.
+
+   -20
+
+   *  extend requirements for IANA registries
+
+   -19
+
+   *  revert grapahics to ASCII
+
+   *  grammar, spelling, nits
+
+   *  add official link to ISO 18013-5 specification
+
+   -18
+
+   *  add references to SD-JWT VC and SD-CWT
 
    -17
 
